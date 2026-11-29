@@ -1,25 +1,44 @@
-# Horizon — 32 位 Windows 7 移植版
+# Horizon — 在 32 位 Windows 7 上运行的 Minecraft 26.3
 
-Horizon 是一个用 Rust 编写的 Minecraft 风格沙盒游戏（上游项目 `horizon-rust/horizon`，LGPL-3.0）。
-本仓库是面向 **32 位 Windows 7** 的移植构建：包含完整游戏资源、可直接运行的客户端，以及中文界面与低内存配置。
+> **一句话**：把 **Minecraft Java 26.3** 的完整资源，跑在 **32 位 Windows 7** 上。
+> 官方 26.3 需要 64 位 Java 与 64 位系统；这个移植版用 Rust 引擎（Horizon）+ OpenGL 3.3，
+> 在只有 2 GB 用户地址空间的 32 位 Win7 里也能进世界、能联机。
 
-- 版本：2026-11-28
+- 游戏版本：**Minecraft 26.3**（资源与数据文件完整随包）
+- 引擎：Horizon（Rust 原生重写，LGPL-3.0）
 - 客户端：`horizon-client.exe`（PE32 / i386 / LAA，约 145 MiB）
-- 运行时：不依赖 Vulkan / DirectX 12，走 OpenGL 3.3
+- 渲染：OpenGL 3.3（不要求 Vulkan / DirectX 12）
+- 平台：**Windows 7 SP1 32 位**及以上
+
+## 为什么特别
+
+Minecraft 26.3 的资源量（28,000+ 文件、750 MB）与内存需求，原本是按 64 位 JVM 设计的。
+这个版本做了三件事，才让它在 32 位系统上站住：
+
+1. **32 位兼容层**：去掉 Win8/10 专有 API（CPU Sets、`GetCurrentThreadStackLimits`、`CoIncrementMTAUsage`），
+   用 TIB + `VirtualQuery` 计算线程栈；每访客线程栈从 136 MiB 压到 20 MiB，主线程加 `LARGE_ADDRESS_AWARE`。
+2. **中文界面**：内置 1337 条简体中文文案（与英文一一对应），中文由 GNU Unifont（114,432 字形）渲染，
+   不再出现「方块字」；默认语言就是 `zh_cn`。
+3. **低内存**：默认渲染距离 2、模拟距离 2；同场景实测常驻约 **509 MB**、峰值约 **622 MB**
+   （移植前基线 589 MB / 808 MB）。
 
 ## 内容
 
 ```
-horizon-client.exe      游戏客户端（32 位）
+horizon-client.exe      游戏客户端（32 位；在 Releases 中下载）
 开始游戏.bat            启动脚本（设置 HORIZON_HOME、WGPU_BACKEND=gl 后启动）
 说明.txt                离线说明（中文）
-resources/              完整游戏资源：方块模型与贴图、音效、语言文件、字体等
-home/                   默认存档与配置目录（options.txt 已设为简体中文）
+resources/              完整 26.3 资源：方块模型与贴图、音效、语言文件、字体等（28,173 个文件）
+home/                   默认配置目录（options.txt 已设为简体中文）
 api-ms-win-*.dll        三个兼容桩 DLL（Win7 缺少的 API 转发）
 combase.dll             兼容桩
 libgcc_s_dw2-1.dll      MinGW 运行库
 libwinpthread-1.dll     MinGW 线程库
 ```
+
+> **两个大文件不在 Git 历史里**：`horizon-client.exe`（约 145 MiB）与 `resources/horizon-data.bin`
+> （约 118 MiB）超过 GitHub 单文件 100 MiB 上限，放在本仓库的 **Releases** 里下载，
+> 按相同路径放回文件夹即可运行。其余文件（含全部资源与 DLL）都在仓库中。
 
 首次运行会在 `home/` 下生成 `logs/`、`saves/` 等目录；删掉 `home/` 即可恢复默认配置。
 
@@ -27,7 +46,7 @@ libwinpthread-1.dll     MinGW 线程库
 
 | 项目 | 要求 |
 | --- | --- |
-| 操作系统 | Windows 7 SP1 **32 位**及以上；64 位系统（含 Win10/11 的 WOW64）同样可运行 |
+| 操作系统 | **Windows 7 SP1 32 位**及以上；64 位系统（含 Win10/11 的 WOW64）同样可运行 |
 | 处理器 | 双核 2 GHz 以上 |
 | 内存 | 最低 2 GB，建议 3 GB（32 位进程默认 2 GB 用户空间） |
 | 显卡 | 支持 OpenGL 3.3 的显卡与驱动 |
@@ -66,20 +85,9 @@ horizon-client.exe --player-dir "%~dp0home" --resources "%~dp0resources" --rende
 | F3 | 调试信息 |
 | F11 | 全屏 |
 
-## 本移植版做了什么
-
-- **32 位 Windows 7 兼容**：移除 Win8/10 专有 API 依赖（CPU Sets、`GetCurrentThreadStackLimits`、`CoIncrementMTAUsage` 等），
-  以 TIB + `VirtualQuery` 计算线程栈范围；32 位下把每访客线程栈从 136 MiB 降到 20 MiB，并给主线程加
-  `LARGE_ADDRESS_AWARE`，避免 2 GB 地址空间被栈预留吃光。
-- **简体中文界面**：内置 1337 条中文文案，与英文语言文件一一对应；默认语言 `zh_cn`。
-  中文依赖 GNU Unifont（114432 个字形），随资源包提供。
-- **低内存配置**：默认渲染距离 2、模拟距离 2、`graphicsPreset` 精简；同场景实测常驻约 509 MB、
-  分配器峰值约 622 MB（移植前的基线为 589 MB / 808 MB）。
-- **OpenGL 渲染路径**：不要求 Vulkan 或 DirectX 12，老机器与老驱动更容易跑起来。
-
 ## 从源码构建
 
-需要 Rust nightly（`i686-win7-windows-gnu` target）、MinGW32 工具链与 `cargo-xwin` 之外的纯 GNU 链接器：
+需要 Rust nightly（`i686-win7-windows-gnu` target）、MinGW32 工具链：
 
 ```bat
 set PATH=D:\tools\mingw32\mingw32\bin;%USERPROFILE%\.cargo\bin;%PATH%
@@ -90,8 +98,7 @@ cargo +nightly-x86_64-pc-windows-gnu build --profile release ^
   -p horizon-game --no-default-features --features audio,horizon-extras,system-allocator
 ```
 
-产物在 `target/i686-win7-windows-gnu/release/horizon-client.exe`。构建脚本见上游仓库的
-`crates/horizon-client/build.rs` 与 `packaging/executable_link.rs`（后者负责写 PE 头与栈大小）。
+产物在 `target/i686-win7-windows-gnu/release/horizon-client.exe`。
 
 ## 已知限制
 
@@ -103,5 +110,5 @@ cargo +nightly-x86_64-pc-windows-gnu build --profile release ^
 ## 许可与致谢
 
 - 游戏代码来自 Horizon 项目，遵循 **LGPL-3.0**；本仓库对其的修改同样按 LGPL-3.0 发布。
-- 游戏资源（贴图、音效、语言文件、字体）版权归各自作者所有，此处仅用于学习与研究，请勿用于商业用途。
+- Minecraft 26.3 资源版权归 Mojang / Microsoft 所有，此处仅用于学习与研究，请勿用于商业用途。
 - 字体：GNU Unifont（GPLv2+ 例外条款）。
