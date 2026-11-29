@@ -1,0 +1,16 @@
+# 运行期生成
+home/logs/
+home/crash-reports/
+home/saves/
+home/screenshots/
+home/command_history.txt
+*.log
+
+# 备份
+*.bak
+*.before-*
+.horizon-cache/
+saves/
+screenshots/
+/horizon-client.exe
+/resources/horizon-data.bin
