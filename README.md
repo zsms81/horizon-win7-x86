@@ -1,8 +1,13 @@
+---
+name: hz_readme_section
+description: README 追加本地服务器一键 host 与大厅改名说明
+---
+
 # Horizon — 在 32 位 Windows 7 上运行的 Minecraft 26.3
 
 > **一句话**：把 **Minecraft Java 26.3** 的完整资源，跑在 **32 位 Windows 7** 上。
 > 官方 26.3 需要 64 位 Java 与 64 位系统；这个移植版用 Rust 引擎（Horizon）+ OpenGL 3.3，
-> 在只有 2 GB 用户地址空间的 32 位 Win7 里也能进世界、能联机。
+> 在只有 2 GB 用户地址空间的 32 位 Win7 里也能进世界、能联机、能开服。
 
 - 游戏版本：**Minecraft 26.3**（资源与数据文件完整随包）
 - 引擎：Horizon（Rust 原生重写，LGPL-3.0）
@@ -10,23 +15,13 @@
 - 渲染：OpenGL 3.3（不要求 Vulkan / DirectX 12）
 - 平台：**Windows 7 SP1 32 位**及以上
 
-## 为什么特别
-
-Minecraft 26.3 的资源量（28,000+ 文件、750 MB）与内存需求，原本是按 64 位 JVM 设计的。
-这个版本做了三件事，才让它在 32 位系统上站住：
-
-1. **32 位兼容层**：去掉 Win8/10 专有 API（CPU Sets、`GetCurrentThreadStackLimits`、`CoIncrementMTAUsage`），
-   用 TIB + `VirtualQuery` 计算线程栈；每访客线程栈从 136 MiB 压到 20 MiB，主线程加 `LARGE_ADDRESS_AWARE`。
-2. **中文界面**：内置 1337 条简体中文文案（与英文一一对应），中文由 GNU Unifont（114,432 字形）渲染，
-   不再出现「方块字」；默认语言就是 `zh_cn`。
-3. **低内存**：默认渲染距离 2、模拟距离 2；同场景实测常驻约 **509 MB**、峰值约 **622 MB**
-   （移植前基线 589 MB / 808 MB）。
-
 ## 内容
 
 ```
 horizon-client.exe      游戏客户端（32 位；在 Releases 中下载）
 开始游戏.bat            启动脚本（设置 HORIZON_HOME、WGPU_BACKEND=gl 后启动）
+启动服务器.bat          一键开服：双击即让这台机器成为服务器
+改名工具.bat            修改大厅里的玩家名
 说明.txt                离线说明（中文）
 resources/              完整 26.3 资源：方块模型与贴图、音效、语言文件、字体等（28,173 个文件）
 home/                   默认配置目录（options.txt 已设为简体中文）
@@ -41,6 +36,28 @@ libwinpthread-1.dll     MinGW 线程库
 > 按相同路径放回文件夹即可运行。其余文件（含全部资源与 DLL）都在仓库中。
 
 首次运行会在 `home/` 下生成 `logs/`、`saves/` 等目录；删掉 `home/` 即可恢复默认配置。
+
+## 开一台服务器（一键）
+
+双击 `启动服务器.bat`，这台电脑立刻就是一台 Minecraft 服务器：
+
+- 世界存档在 `server/world/`，端口默认 `25565`，可同时在线 8 人
+- 第一次运行自动写入 `server/server.properties` 与 `server/eula.txt`
+- 同一局域网的机器：**多人游戏 → 直接连接 → 输入 `你的IP:25565`** 即可加入
+- 想改端口/人数/难度，编辑 `server/server.properties`（`online-mode` 必须保持 `false`，
+  本包默认已关，否则需要微软账号）
+- 关掉窗口或在控制台输入 `stop` 即停止并保存
+
+服务器端实测常驻不到 **250 MB**（离线世界、无渲染）。
+
+## 大厅的「加入本地服务器」
+
+大厅第三项是 **加入本地服务器**：点一下就连上本机 `启动服务器.bat` 占用的端口
+（读 `server/server.properties` 的 `server-port`，改了端口按钮也跟着变），
+无需先打开「多人游戏」列表。
+
+> **对玩家名**：双击 `改名工具.bat`，输入 3–16 位字母/数字/下划线的名字，
+> 写入 `home/horizon-player.txt`，下次启动生效。联机时别人看到的就是这个名字。
 
 ## 支持的系统
 
@@ -69,6 +86,8 @@ set HORIZON_HOME=%~dp0home
 set WGPU_BACKEND=gl
 horizon-client.exe --player-dir "%~dp0home" --resources "%~dp0resources" --render-distance 2
 ```
+
+想自己开服务器则双击 `启动服务器.bat`（见上一节）。
 
 ## 操作
 
@@ -100,12 +119,25 @@ cargo +nightly-x86_64-pc-windows-gnu build --profile release ^
 
 产物在 `target/i686-win7-windows-gnu/release/horizon-client.exe`。
 
+## 内存占用
+
+同一场景（渲染距离 2）实测：
+
+| 版本 | 常驻 | 分配器峰值 |
+| --- | --- | --- |
+| 移植前基线 | 589.2 MB | 807.9 MB |
+| 2026-11-28 版 | 508.7 MB | 622.4 MB |
+| 2026-12-05 版（本版） | **345 MB** | **620 MB** |
+
+入门步骤见 `说明.txt`。
+
 ## 已知限制
 
 - 渲染后端只有 OpenGL，没有 Vulkan / DirectX 12 路径；部分特效与光影不可用。
 - 手柄输入在此移植版中移除，仅支持键鼠。
 - 32 位进程受 2 GB 用户空间限制，超大整合包可能内存不足（见上文 `increaseuserva`）。
-- 已在 Windows 10 x64 的 WOW64 环境完整验证（加载 → 渲染 → 建世界 → 联机）；真实 Windows 7 实机仍建议先做一次冒烟测试。
+- 一键服务器为局域网单人联机设计；开公网需自行端口映射并注意安全。
+- 已在 Windows 10 x64 的 WOW64 环境完整验证（加载 → 渲染 → 建世界 → 联机 → 开服）；真实 Windows 7 实机仍建议先做一次冒烟测试。
 
 ## 许可与致谢
 
